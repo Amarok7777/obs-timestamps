@@ -1,5 +1,6 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import OBSWebSocket from 'obs-websocket-js';
+import { LangContext, useT } from './i18n';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -14,12 +15,12 @@ const DEFAULT_SETTINGS = {
 };
 
 const ACCENT_PRESETS = [
-  { label: 'Grün',    value: '#2dff8f' },
-  { label: 'Cyan',    value: '#00e5ff' },
-  { label: 'Magenta', value: '#ff2dd4' },
-  { label: 'Gelb',    value: '#ffcc00' },
-  { label: 'Orange',  value: '#ff6b1a' },
-  { label: 'Weiß',    value: '#e8e8ff' },
+  { label: 'green',   value: '#2dff8f' },
+  { label: 'cyan',    value: '#00e5ff' },
+  { label: 'magenta', value: '#ff2dd4' },
+  { label: 'yellow',  value: '#ffcc00' },
+  { label: 'orange',  value: '#ff6b1a' },
+  { label: 'white',   value: '#e8e8ff' },
 ];
 
 const DEFAULT_FLAGS = [
@@ -101,6 +102,7 @@ function exportEDL(stamps, flags, fps = 60) {
 // ── Marker Tab ────────────────────────────────────────────────────────────────
 
 function MarkerTab({ flags, stamps, setStamps, timecode, recording, paused, connected, activeCategory, setActiveCategory, labelInput, setLabelInput, labelRef, flashId, onAdd, onExport, sortNewest }) {
+  const t = useT();
   const sorted = [...stamps].sort((a, b) => sortNewest
     ? tcToSec(b.timecode) - tcToSec(a.timecode)
     : tcToSec(a.timecode) - tcToSec(b.timecode));
@@ -140,13 +142,13 @@ function MarkerTab({ flags, stamps, setStamps, timecode, recording, paused, conn
           className={`ctrl-btn ctrl-add${isActive ? '' : ' inactive'}`}
           onClick={() => onAdd()}
         >
-          ◎  MARKER SETZEN
+          {t('marker.add')}
         </button>
         <button
           className="ctrl-btn ctrl-reset"
-          onClick={() => { if (stamps.length && confirm('Alle Marker löschen?')) setStamps([]); }}
+          onClick={() => { if (stamps.length && confirm(t('marker.confirmClear'))) setStamps([]); }}
         >
-          ↺ RESET
+          {t('marker.reset')}
         </button>
       </div>
 
@@ -155,16 +157,16 @@ function MarkerTab({ flags, stamps, setStamps, timecode, recording, paused, conn
         value={labelInput}
         onChange={e => setLabelInput(e.target.value)}
         onKeyDown={e => { if (e.key === 'Enter') onAdd(); }}
-        placeholder="Label / Notiz (optional)"
+        placeholder={t('marker.labelPlaceholder')}
         className="inp"
         style={{ marginBottom: 24 }}
       />
 
       {/* ── Marker list ── */}
-      <div className="section-label">Marker ({stamps.length})</div>
+      <div className="section-label">{t('marker.listTitle', { count: stamps.length })}</div>
       <div className="marker-list">
         {sorted.length === 0 ? (
-          <div className="empty-state" style={{ padding: '20px 14px' }}>Noch keine Marker gesetzt</div>
+          <div className="empty-state" style={{ padding: '20px 14px' }}>{t('marker.empty')}</div>
         ) : sorted.map(s => {
           const flag = flags.find(f => f.id === s.category);
           return (
@@ -181,7 +183,7 @@ function MarkerTab({ flags, stamps, setStamps, timecode, recording, paused, conn
                 {flag?.name?.toUpperCase() ?? s.category.toUpperCase()}
               </span>
               <span style={{ flex: 1, fontSize: 12, color: s.label ? 'var(--text)' : 'var(--muted)', fontStyle: s.label ? 'normal' : 'italic' }}>
-                {s.label || 'kein Label'}
+                {s.label || t('marker.noLabel')}
               </span>
               <button className="icon-btn danger" onClick={() => setStamps(prev => prev.filter(x => x.id !== s.id))}>×</button>
             </div>
@@ -192,16 +194,16 @@ function MarkerTab({ flags, stamps, setStamps, timecode, recording, paused, conn
       {/* ── Export ── */}
       {stamps.length > 0 && (
         <>
-          <div className="section-label" style={{ marginTop: 24 }}>Export</div>
+          <div className="section-label" style={{ marginTop: 24 }}>{t('marker.exportTitle')}</div>
           <div className="export-row">
             {[
-              { id: 'txt',      ext: 'TXT',      desc: 'Zeitstempelliste' },
-              { id: 'chapters', ext: 'CHAPTERS',  desc: 'YouTube / MKV'   },
-              { id: 'edl',      ext: 'EDL',       desc: 'DaVinci / Pr'    },
+              { id: 'txt',      ext: 'TXT',      descKey: 'marker.exportTxt'      },
+              { id: 'chapters', ext: 'CHAPTERS',  descKey: 'marker.exportChapters' },
+              { id: 'edl',      ext: 'EDL',       descKey: 'marker.exportEdl'      },
             ].map(f => (
               <button key={f.id} className="export-btn" onClick={() => onExport(f.id)}>
                 <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)', fontFamily: "'Barlow Condensed', sans-serif", letterSpacing: '0.06em' }}>.{f.ext}</span>
-                <span style={{ fontSize: 10, color: 'var(--muted)' }}>{f.desc}</span>
+                <span style={{ fontSize: 10, color: 'var(--muted)' }}>{t(f.descKey)}</span>
               </button>
             ))}
           </div>
@@ -214,6 +216,7 @@ function MarkerTab({ flags, stamps, setStamps, timecode, recording, paused, conn
 // ── Flags Tab ─────────────────────────────────────────────────────────────────
 
 function FlagsTab({ flags, setFlags, hotkeys, onHotkeysChange }) {
+  const t = useT();
   const [name,  setName]  = useState('');
   const [color, setColor] = useState(PRESET_COLORS[0]);
 
@@ -244,10 +247,10 @@ function FlagsTab({ flags, setFlags, hotkeys, onHotkeysChange }) {
 
   return (
     <div className="panel">
-      <div className="section-label">Aktive Flags ({flags.length})</div>
+      <div className="section-label">{t('flags.activeTitle', { count: flags.length })}</div>
 
       {flags.length === 0 ? (
-        <div className="empty-state">Noch keine Flags definiert.</div>
+        <div className="empty-state">{t('flags.empty')}</div>
       ) : (
         <div className="flag-list">
           {flags.map((flag, i) => (
@@ -260,29 +263,29 @@ function FlagsTab({ flags, setFlags, hotkeys, onHotkeysChange }) {
                 )}
               </div>
               <div className="flag-item-actions">
-                <button className="icon-btn" onClick={() => moveFlag(i, -1)} disabled={i === 0} title="Nach oben">↑</button>
-                <button className="icon-btn" onClick={() => moveFlag(i,  1)} disabled={i === flags.length - 1} title="Nach unten">↓</button>
-                <button className="icon-btn danger" onClick={() => removeFlag(flag.id)} title="Löschen">✕</button>
+                <button className="icon-btn" onClick={() => moveFlag(i, -1)} disabled={i === 0} title={t('flags.moveUp')}>↑</button>
+                <button className="icon-btn" onClick={() => moveFlag(i,  1)} disabled={i === flags.length - 1} title={t('flags.moveDown')}>↓</button>
+                <button className="icon-btn danger" onClick={() => removeFlag(flag.id)} title={t('flags.delete')}>✕</button>
               </div>
             </div>
           ))}
         </div>
       )}
 
-      <div className="section-label" style={{ marginTop: 24 }}>FLAG HINZUFÜGEN</div>
+      <div className="section-label" style={{ marginTop: 24 }}>{t('flags.addTitle')}</div>
       <div className="obs-form">
         <div className="form-group">
-          <label className="form-label">Name</label>
+          <label className="form-label">{t('flags.nameLabel')}</label>
           <input
             className="inp"
             value={name}
             onChange={e => setName(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') addFlag(); }}
-            placeholder="z.B. Funny Moment"
+            placeholder={t('flags.namePlaceholder')}
           />
         </div>
         <div className="form-group">
-          <label className="form-label">Farbe</label>
+          <label className="form-label">{t('flags.colorLabel')}</label>
           <div className="flag-color-row">
             {PRESET_COLORS.map(c => (
               <button
@@ -292,7 +295,7 @@ function FlagsTab({ flags, setFlags, hotkeys, onHotkeysChange }) {
                 onClick={() => setColor(c)}
               />
             ))}
-            <input type="color" value={color} onChange={e => setColor(e.target.value)} className="flag-color-pick" title="Eigene Farbe" />
+            <input type="color" value={color} onChange={e => setColor(e.target.value)} className="flag-color-pick" title={t('flags.customColor')} />
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
             <span className="flag-dot" style={{ background: color, width: 12, height: 12 }} />
@@ -300,7 +303,7 @@ function FlagsTab({ flags, setFlags, hotkeys, onHotkeysChange }) {
           </div>
         </div>
         <button className="primary-btn" onClick={addFlag} disabled={!name.trim()}>
-          + FLAG HINZUFÜGEN
+          {t('flags.addBtn')}
         </button>
       </div>
     </div>
@@ -310,20 +313,21 @@ function FlagsTab({ flags, setFlags, hotkeys, onHotkeysChange }) {
 // ── OBS Tab ───────────────────────────────────────────────────────────────────
 
 function OBSTab({ host, setHost, port, setPort, password, setPassword, connected, connecting, connError, connect, disconnect, recording, paused, autoConnect, setAutoConnect }) {
+  const t = useT();
   return (
     <div className="panel">
-      <div className="section-label">OBS WEBSOCKET V5</div>
+      <div className="section-label">{t('obs.sectionTitle')}</div>
 
       <div className={`obs-status ${connected ? 'connected' : 'disconnected'}`}>
         <span className="status-dot-lg" />
         <span>
           {connected
-            ? `Verbunden${paused ? '  ·  Aufnahme pausiert' : recording ? '  ·  Aufnahme läuft' : ''}`
-            : 'Nicht verbunden'}
+            ? `${t('obs.statusConnected')}${paused ? `  ·  ${t('obs.statusRecPaused')}` : recording ? `  ·  ${t('obs.statusRecRunning')}` : ''}`
+            : t('obs.statusDisconnected')}
         </span>
         {connected && (
           <button className="ghost-btn small" style={{ marginLeft: 'auto' }} onClick={disconnect}>
-            TRENNEN
+            {t('obs.disconnect')}
           </button>
         )}
       </div>
@@ -331,36 +335,33 @@ function OBSTab({ host, setHost, port, setPort, password, setPassword, connected
       {connError && <div className="error-box">⚠ {connError}</div>}
 
       {!connected && !connError && (
-        <div className="obs-warning-box">
-          <strong>OBS nicht verbunden</strong> — Timecodes werden nicht erfasst.
-          Verbinde dich, um Marker mit echten Timecodes zu setzen.
-        </div>
+        <div className="obs-warning-box">{t('obs.warning')}</div>
       )}
 
       {!connected && (
         <div className="obs-form">
           <div className="form-row">
             <div className="form-group" style={{ flex: 1 }}>
-              <label className="form-label">Host</label>
-              <input className="inp mono" value={host} onChange={e => setHost(e.target.value)} placeholder="localhost" />
+              <label className="form-label">{t('obs.hostLabel')}</label>
+              <input className="inp mono" value={host} onChange={e => setHost(e.target.value)} placeholder={t('obs.hostPlaceholder')} />
             </div>
             <div className="form-group" style={{ width: 110 }}>
-              <label className="form-label">Port</label>
-              <input className="inp mono" value={port} onChange={e => setPort(e.target.value)} placeholder="4455" />
+              <label className="form-label">{t('obs.portLabel')}</label>
+              <input className="inp mono" value={port} onChange={e => setPort(e.target.value)} placeholder={t('obs.portPlaceholder')} />
             </div>
           </div>
           <div className="form-group">
-            <label className="form-label">Passwort (optional)</label>
-            <input className="inp" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Leer lassen falls kein Passwort" />
+            <label className="form-label">{t('obs.passwordLabel')}</label>
+            <input className="inp" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('obs.passwordPlaceholder')} />
           </div>
           <div className="check-row">
             <label className="check-label">
               <input type="checkbox" checked={autoConnect} onChange={e => setAutoConnect(e.target.checked)} />
-              <span>Beim Programmstart automatisch verbinden</span>
+              <span>{t('obs.autoConnect')}</span>
             </label>
           </div>
           <button className="primary-btn" onClick={connect} disabled={connecting} style={{ marginTop: 12 }}>
-            {connecting ? '⏳ VERBINDE…' : '⚡ VERBINDEN'}
+            {connecting ? t('obs.connecting') : t('obs.connect')}
           </button>
         </div>
       )}
@@ -371,6 +372,7 @@ function OBSTab({ host, setHost, port, setPort, password, setPassword, connected
 // ── Hotkeys Tab ───────────────────────────────────────────────────────────────
 
 function HotkeysTab({ flags, hotkeys, onHotkeysChange }) {
+  const t = useT();
   const [listening, setListening] = useState(null);
   const [conflict,  setConflict]  = useState(null);
   const containerRef = useRef(null);
@@ -409,20 +411,20 @@ function HotkeysTab({ flags, hotkeys, onHotkeysChange }) {
 
   return (
     <div className="panel" ref={containerRef} tabIndex={-1} onKeyDown={handleKeyDown} style={{ outline: 'none' }}>
-      <div className="section-label">TASTATURKÜRZEL</div>
+      <div className="section-label">{t('hotkeys.sectionTitle')}</div>
 
       {conflict && (
         <div className="hotkey-conflict-banner">
-          <span>⚠ <strong>{conflict.hotkey}</strong> ist bereits für <strong>{conflict.conflictsWith}</strong> belegt.</span>
+          <span dangerouslySetInnerHTML={{ __html: t('hotkeys.conflict', { hotkey: `<strong>${conflict.hotkey}</strong>`, name: `<strong>${conflict.conflictsWith}</strong>` }) }} />
           <button className="icon-btn" onClick={() => setConflict(null)}>✕</button>
         </div>
       )}
 
       {flags.length === 0 ? (
-        <div className="empty-state">Keine Flags definiert – füge zuerst Flags im Tab <strong>FLAGS</strong> hinzu.</div>
+        <div className="empty-state">{t('hotkeys.noFlags')}</div>
       ) : (
         <div className="hotkey-group">
-          <div className="hotkey-group-label green">🚩 FLAGS</div>
+          <div className="hotkey-group-label green">{t('hotkeys.flagsGroup')}</div>
           <div className="hotkey-list">
             {flags.map(flag => (
               <div key={flag.id} className={`hotkey-item${listening === flag.id ? ' capturing' : ''}`}>
@@ -430,19 +432,19 @@ function HotkeysTab({ flags, hotkeys, onHotkeysChange }) {
                   <span className="hk-icon" style={{ color: flag.color }}>◎</span>
                   <div>
                     <div className="hk-label">{flag.name.toUpperCase()}</div>
-                    <div className="hk-desc">{flag.name}-Marker setzen (global)</div>
+                    <div className="hk-desc">{t('hotkeys.setMarker', { name: flag.name })}</div>
                   </div>
                 </div>
                 <div className="hk-controls">
                   {hotkeys[flag.id]
                     ? <><kbd className="hk-key">{hotkeys[flag.id]}</kbd>
-                        <button className="icon-btn danger" onClick={() => clearHotkey(flag.id)} title="Entfernen">✕</button></>
+                        <button className="icon-btn danger" onClick={() => clearHotkey(flag.id)} title={t('hotkeys.remove')}>✕</button></>
                     : <span className="hk-empty">—</span>}
                   <button
                     className={`capture-btn${listening === flag.id ? ' active' : ''}`}
                     onClick={() => listening === flag.id ? stopCapture() : startCapture(flag.id)}
                   >
-                    {listening === flag.id ? '…' : 'BELEGEN'}
+                    {listening === flag.id ? '…' : t('hotkeys.assign')}
                   </button>
                 </div>
               </div>
@@ -452,8 +454,7 @@ function HotkeysTab({ flags, hotkeys, onHotkeysChange }) {
       )}
 
       <div className="hotkey-note">
-        Globale Hotkeys bleiben aktiv, auch wenn OBS oder andere Fenster im Vordergrund sind.
-        Klicke <strong>BELEGEN</strong> und drücke die gewünschte Taste — <kbd>Escape</kbd> bricht ab.
+        {t('hotkeys.notePre')}<strong>{t('hotkeys.assign')}</strong>{t('hotkeys.noteMid')}<kbd>Escape</kbd>{t('hotkeys.noteSuf')}
       </div>
     </div>
   );
@@ -464,18 +465,21 @@ function HotkeysTab({ flags, hotkeys, onHotkeysChange }) {
 // ── Recovery Banner ───────────────────────────────────────────────────────────
 
 function RecoveryBanner({ recovery, onRestore, onDismiss }) {
+  const t    = useT();
+  const lang = useContext(LangContext);
   if (!recovery) return null;
-  const savedAt = new Date(recovery.savedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+  const LOCALES = { de: 'de-DE', en: 'en-US', ja: 'ja-JP', es: 'es-ES', pt: 'pt-BR', fr: 'fr-FR' };
+  const savedAt = new Date(recovery.savedAt).toLocaleTimeString(LOCALES[lang] ?? 'en-US', { hour: '2-digit', minute: '2-digit' });
   return (
     <div className="recovery-banner">
       <div className="rb-icon">⚡</div>
       <div className="rb-text">
-        <strong>{recovery.count} Marker</strong> aus vorheriger Sitzung gesichert
-        <span className="rb-at"> (zuletzt gespeichert {savedAt})</span>
+        <strong>{t('recovery.text', { count: recovery.count })}</strong>
+        <span className="rb-at"> ({t('recovery.savedAt', { time: savedAt })})</span>
       </div>
       <div className="rb-actions">
-        <button className="rb-btn resume"  onClick={onRestore}>▶ WIEDERHERSTELLEN</button>
-        <button className="rb-btn dismiss" onClick={onDismiss}>VERWERFEN</button>
+        <button className="rb-btn resume"  onClick={onRestore}>{t('recovery.restore')}</button>
+        <button className="rb-btn dismiss" onClick={onDismiss}>{t('recovery.dismiss')}</button>
       </div>
     </div>
   );
@@ -502,7 +506,8 @@ function ToggleSwitch({ checked, onChange }) {
   );
 }
 
-function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps }) {
+function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps, lang, setLang }) {
+  const t = useT();
   const [draft,   setDraft]   = useState({ ...settings });
   const [saved,   setSaved]   = useState(false);
   const [version, setVersion] = useState('');
@@ -525,8 +530,8 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
 
       {/* ── Oberfläche ── */}
       <div className="settings-group">
-        <div className="settings-group-title">OBERFLÄCHE</div>
-        <SettingRow name="Akzentfarbe" desc="Buttons, aktive Elemente und Leuchteffekte">
+        <div className="settings-group-title">{t('settings.groupAppearance')}</div>
+        <SettingRow name={t('settings.accentColor')} desc={t('settings.accentColorDesc')}>
           <div className="accent-presets">
             {ACCENT_PRESETS.map(p => (
               <button
@@ -534,7 +539,7 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
                 className={`accent-preset${(draft.accentColor ?? '#2dff8f') === p.value ? ' active' : ''}`}
                 style={{ background: p.value, boxShadow: (draft.accentColor ?? '#2dff8f') === p.value ? `0 0 12px ${p.value}88` : 'none' }}
                 onClick={() => upd('accentColor', p.value)}
-                title={p.label}
+                title={t('accent.' + p.label)}
               />
             ))}
             <input type="color" className="color-pick"
@@ -546,63 +551,70 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
 
       {/* ── Marker-Verhalten ── */}
       <div className="settings-group">
-        <div className="settings-group-title">MARKER-VERHALTEN</div>
-        <SettingRow
-          name="Timecode-Polling"
-          desc="Wie oft der OBS-Timecode abgefragt wird. Niedriger = präziser, höher = ressourcenschonender."
-        >
+        <div className="settings-group-title">{t('settings.groupBehavior')}</div>
+        <SettingRow name={t('settings.polling')} desc={t('settings.pollingDesc')}>
           <input type="range" min={50} max={500} step={50} className="slider"
             style={{ width: 130 }} value={pollMs}
             onChange={e => upd('pollInterval', Number(e.target.value))} />
           <span className="setting-value">{pollMs}</span>
-          <span className="setting-hint-end">ms</span>
+          <span className="setting-hint-end">{t('settings.pollingUnit')}</span>
         </SettingRow>
-        <SettingRow
-          name="Marker bei neuer Aufnahme zurücksetzen"
-          desc="Löscht alle Marker automatisch, wenn OBS eine neue Aufnahme startet."
-        >
+        <SettingRow name={t('settings.resetOnRec')} desc={t('settings.resetOnRecDesc')}>
           <ToggleSwitch checked={draft.resetOnRec ?? false} onChange={e => upd('resetOnRec', e.target.checked)} />
         </SettingRow>
-        <SettingRow
-          name="Neueste Marker zuerst"
-          desc="Kehrt die Sortierung in der Marker-Liste um (Standard: chronologisch)."
-        >
+        <SettingRow name={t('settings.sortNewest')} desc={t('settings.sortNewestDesc')}>
           <ToggleSwitch checked={draft.sortNewest ?? false} onChange={e => upd('sortNewest', e.target.checked)} />
         </SettingRow>
-        <SettingRow
-          name="Autosave-Intervall"
-          desc="Wie oft die aktuellen Marker automatisch gesichert werden (Wiederherstellung nach Absturz)."
-        >
+        <SettingRow name={t('settings.autosave')} desc={t('settings.autosaveDesc')}>
           <span className="setting-value">{draft.autosaveInterval ?? 300}s</span>
           <input type="range" min={30} max={600} step={30} className="slider"
             style={{ width: 130 }}
             value={draft.autosaveInterval ?? 300}
             onChange={e => upd('autosaveInterval', Number(e.target.value))} />
-          <span className="setting-hint-end">{Math.round((draft.autosaveInterval ?? 300) / 60)} Min</span>
+          <span className="setting-hint-end">{Math.round((draft.autosaveInterval ?? 300) / 60)} {t('settings.autosaveUnitMin')}</span>
         </SettingRow>
       </div>
 
       {/* ── App ── */}
       <div className="settings-group">
-        <div className="settings-group-title">APP</div>
-        <SettingRow
-          name="Wiederherstellungs-Banner"
-          desc="Anzeigen wenn gespeicherte Marker aus einer vorherigen Sitzung gefunden werden."
-        >
+        <div className="settings-group-title">{t('settings.groupApp')}</div>
+        <SettingRow name={t('settings.recoveryBanner')} desc={t('settings.recoveryBannerDesc')}>
           <ToggleSwitch checked={draft.showRecoveryBanner ?? true} onChange={e => upd('showRecoveryBanner', e.target.checked)} />
+        </SettingRow>
+      </div>
+
+      {/* ── Sprache ── */}
+      <div className="settings-group">
+        <div className="settings-group-title">{t('settings.groupLanguage')}</div>
+        <SettingRow name={t('settings.language')} desc={t('settings.languageDesc')}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {[
+              { code: 'de', label: 'DE' },
+              { code: 'en', label: 'EN' },
+              { code: 'ja', label: 'JA' },
+              { code: 'es', label: 'ES' },
+              { code: 'pt', label: 'PT' },
+              { code: 'fr', label: 'FR' },
+            ].map(l => (
+              <button
+                key={l.code}
+                className={`ghost-btn small${lang === l.code ? ' active' : ''}`}
+                onClick={() => setLang(l.code)}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
         </SettingRow>
       </div>
 
       {/* ── Export ── */}
       <div className="settings-group">
-        <div className="settings-group-title">EXPORT</div>
-        <SettingRow
-          name="Aufnahme-Framerate"
-          desc="Wird für frame-genaue EDL-Timecodes benötigt. Wird automatisch aus OBS gelesen wenn verbunden."
-        >
+        <div className="settings-group-title">{t('settings.groupExport')}</div>
+        <SettingRow name={t('settings.fps')} desc={t('settings.fpsDesc')}>
           {obsDetectedFps ? (
             <span className="setting-value" style={{ color: 'var(--green)' }}>
-              {obsDetectedFps} fps <span style={{ opacity: 0.5, fontSize: '0.85em' }}>(von OBS)</span>
+              {obsDetectedFps} {t('settings.fpsUnit')} <span style={{ opacity: 0.5, fontSize: '0.85em' }}>{t('settings.fpsFromObs')}</span>
             </span>
           ) : (
             <>
@@ -617,7 +629,7 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
                   </button>
                 ))}
               </div>
-              <span className="setting-hint-end">fps</span>
+              <span className="setting-hint-end">{t('settings.fpsUnit')}</span>
             </>
           )}
         </SettingRow>
@@ -625,37 +637,34 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
 
       {/* ── Daten ── */}
       <div className="settings-group">
-        <div className="settings-group-title">DATEN</div>
-        <SettingRow
-          name="Flags zurücksetzen"
-          desc="Setzt alle Flags auf die Standard-Kategorien zurück (Highlight, Cut, Szene, Notiz, Fehler)."
-        >
-          <button className="ghost-btn small" onClick={() => { if (confirm('Flags zurücksetzen?')) setFlags(DEFAULT_FLAGS); }}>
-            ZURÜCKSETZEN
+        <div className="settings-group-title">{t('settings.groupData')}</div>
+        <SettingRow name={t('settings.resetFlags')} desc={t('settings.resetFlagsDesc')}>
+          <button className="ghost-btn small" onClick={() => { if (confirm(t('settings.confirmResetFlags'))) setFlags(DEFAULT_FLAGS); }}>
+            {t('settings.resetFlagsBtn')}
           </button>
         </SettingRow>
-        <SettingRow name="Aktive Marker" desc="Anzahl der Marker in der aktuellen Sitzung.">
+        <SettingRow name={t('settings.activeMarkers')} desc={t('settings.activeMarkersDesc')}>
           <span className="setting-value">{stamps.length}</span>
         </SettingRow>
-        <SettingRow name="Datenspeicherort" desc="Hotkeys und App-Einstellungen">
+        <SettingRow name={t('settings.dataLocation')} desc={t('settings.dataLocationDesc')}>
           <code className="setting-path">%APPDATA%\obs-timestamps\</code>
         </SettingRow>
       </div>
 
       {/* ── Info ── */}
       <div className="settings-group">
-        <div className="settings-group-title">INFO</div>
-        <SettingRow name="Version">
+        <div className="settings-group-title">{t('settings.groupInfo')}</div>
+        <SettingRow name={t('settings.version')}>
           <span className="setting-path">{version ? `v${version}` : '—'}</span>
         </SettingRow>
-        <SettingRow name="OBS WebSocket">
+        <SettingRow name={t('settings.obsWebSocket')}>
           <span className="setting-path">v5</span>
         </SettingRow>
       </div>
 
       <div className="save-bar">
         <button className={`primary-btn${saved ? ' saved' : ''}`} onClick={save}>
-          {saved ? '✓ GESPEICHERT' : 'SPEICHERN'}
+          {saved ? t('settings.saved') : t('settings.save')}
         </button>
       </div>
     </div>
@@ -666,13 +675,23 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
 
 const OB_STEPS = ['welcome', 'websocket', 'connect', 'marker', 'export'];
 
-function Onboarding({ onDone, host, setHost, port, setPort, password, setPassword, connect, connecting, connError, connected }) {
+const OB_LANGS = [
+  { code: 'de', label: 'Deutsch'    },
+  { code: 'en', label: 'English'    },
+  { code: 'ja', label: '日本語'     },
+  { code: 'es', label: 'Español'    },
+  { code: 'pt', label: 'Português'  },
+  { code: 'fr', label: 'Français'   },
+];
+
+function Onboarding({ onDone, host, setHost, port, setPort, password, setPassword, connect, connecting, connError, connected, lang, setLang }) {
+  const t = useT();
   const [step, setStep] = useState(0);
 
   useEffect(() => {
     if (connected && step === 2) {
-      const t = setTimeout(() => setStep(3), 1300);
-      return () => clearTimeout(t);
+      const timer = setTimeout(() => setStep(3), 1300);
+      return () => clearTimeout(timer);
     }
   }, [connected, step]);
 
@@ -702,96 +721,102 @@ function Onboarding({ onDone, host, setHost, port, setPort, password, setPasswor
           {/* ── 1. Welcome ── */}
           {step === 0 && (<>
             <div className="ob-icon">◎</div>
-            <div className="ob-title">WILLKOMMEN BEI<br />OBS MARKER</div>
-            <p className="ob-desc">
-              Setze Highlight-, Cut- und Szenen-Marker direkt während der OBS-Aufnahme —
-              und exportiere sie als EDL, Chapters oder TXT für deinen Videoschnitt.
-            </p>
+            <div className="ob-title">{t('ob.welcome.line1')}<br />{t('ob.welcome.line2')}</div>
+
+            <div className="ob-lang-picker">
+              {OB_LANGS.map(l => (
+                <button
+                  key={l.code}
+                  className={`ob-lang-btn${lang === l.code ? ' active' : ''}`}
+                  onClick={() => setLang(l.code)}
+                >
+                  {l.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="ob-desc">{t('ob.welcome.desc')}</p>
             <div className="ob-actions">
               <button className="primary-btn" style={{ padding: '11px 36px', fontSize: 14 }} onClick={next}>
-                SETUP STARTEN →
+                {t('ob.welcome.start')}
               </button>
-              <button className="ob-skip-btn" onClick={onDone}>Überspringen</button>
+              <button className="ob-skip-btn" onClick={onDone}>{t('ob.welcome.skip')}</button>
             </div>
           </>)}
 
           {/* ── 2. WebSocket ── */}
           {step === 1 && (<>
             <div className="ob-icon" style={{ fontSize: 42 }}>📡</div>
-            <div className="ob-title">OBS WEBSOCKET<br />AKTIVIEREN</div>
-            <p className="ob-desc" style={{ marginBottom: 16 }}>
-              OBS Marker kommuniziert über das eingebaute WebSocket-Protokoll mit OBS Studio 28+.
-            </p>
+            <div className="ob-title">{t('ob.ws.line1')}<br />{t('ob.ws.line2')}</div>
+            <p className="ob-desc" style={{ marginBottom: 16 }}>{t('ob.ws.desc')}</p>
             <div className="ob-steps">
               <div className="ob-step-item">
                 <div className="ob-step-num">1</div>
-                <div className="ob-step-text">OBS Studio öffnen</div>
+                <div className="ob-step-text">{t('ob.ws.step1')}</div>
               </div>
               <div className="ob-step-item">
                 <div className="ob-step-num">2</div>
                 <div className="ob-step-text">
-                  Menü <code>Extras</code> → <code>WebSocket-Servereinstellungen</code>
+                  {t('ob.ws.step2pre')}<code>{t('ob.ws.step2menu')}</code>{t('ob.ws.step2sep')}<code>{t('ob.ws.step2item')}</code>
                 </div>
               </div>
               <div className="ob-step-item">
                 <div className="ob-step-num">3</div>
                 <div className="ob-step-text">
-                  <code>WebSocket-Server aktivieren</code> einschalten
+                  <code>{t('ob.ws.step3code')}</code>{t('ob.ws.step3suf')}
                 </div>
               </div>
               <div className="ob-step-item">
                 <div className="ob-step-num">4</div>
                 <div className="ob-step-text">
-                  Port <code>4455</code> beibehalten · optional Passwort setzen · <strong>Übernehmen</strong>
+                  {t('ob.ws.step4pre')}<code>4455</code>{t('ob.ws.step4suf')}<strong>{t('ob.ws.step4confirm')}</strong>
                 </div>
               </div>
             </div>
             <div className="ob-actions">
               <button className="primary-btn" style={{ padding: '11px 36px', fontSize: 14 }} onClick={next}>
-                BEREIT — WEITER →
+                {t('ob.ws.next')}
               </button>
             </div>
           </>)}
 
           {/* ── 3. Connect ── */}
           {step === 2 && (<>
-            <div className="ob-icon" style={{ fontSize: 40, animationDuration: connected ? '0s' : '3s', color: connected ? 'var(--green)' : 'var(--green)' }}>⚡</div>
-            <div className="ob-title">MIT OBS VERBINDEN</div>
+            <div className="ob-icon" style={{ fontSize: 40 }}>⚡</div>
+            <div className="ob-title">{t('ob.connect.title')}</div>
 
             {connected ? (
               <div className="ob-connect-success">
                 <div className="ob-success-icon">✓</div>
-                <div className="ob-success-label">VERBUNDEN</div>
-                <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 4 }}>Weiter zum nächsten Schritt…</p>
+                <div className="ob-success-label">{t('ob.connect.success')}</div>
+                <p style={{ fontSize: 12, color: 'var(--text-dim)', marginTop: 4 }}>{t('ob.connect.next')}</p>
               </div>
             ) : (<>
-              <p className="ob-desc" style={{ marginBottom: 14 }}>
-                Stelle sicher dass OBS läuft und der WebSocket-Server aktiviert ist.
-              </p>
+              <p className="ob-desc" style={{ marginBottom: 14 }}>{t('ob.connect.desc')}</p>
               {connError && (
                 <div className="error-box" style={{ width: '100%', marginBottom: 12 }}>⚠ {connError}</div>
               )}
               <div className="ob-form">
                 <div className="ob-form-row" style={{ marginBottom: 12 }}>
                   <div className="form-group" style={{ flex: 1 }}>
-                    <label className="form-label">Host</label>
-                    <input className="inp mono" value={host} onChange={e => setHost(e.target.value)} placeholder="localhost" />
+                    <label className="form-label">{t('obs.hostLabel')}</label>
+                    <input className="inp mono" value={host} onChange={e => setHost(e.target.value)} placeholder={t('obs.hostPlaceholder')} />
                   </div>
                   <div className="form-group" style={{ width: 100 }}>
-                    <label className="form-label">Port</label>
-                    <input className="inp mono" value={port} onChange={e => setPort(e.target.value)} placeholder="4455" />
+                    <label className="form-label">{t('obs.portLabel')}</label>
+                    <input className="inp mono" value={port} onChange={e => setPort(e.target.value)} placeholder={t('obs.portPlaceholder')} />
                   </div>
                 </div>
                 <div className="form-group" style={{ marginBottom: 16 }}>
-                  <label className="form-label">Passwort (optional)</label>
-                  <input className="inp" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Leer lassen falls kein Passwort" />
+                  <label className="form-label">{t('obs.passwordLabel')}</label>
+                  <input className="inp" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t('obs.passwordPlaceholder')} />
                 </div>
               </div>
               <div className="ob-actions">
                 <button className="primary-btn" style={{ width: '100%', padding: '11px 0', fontSize: 14 }} onClick={connect} disabled={connecting}>
-                  {connecting ? '⏳ VERBINDE…' : '⚡ VERBINDEN'}
+                  {connecting ? t('obs.connecting') : t('obs.connect')}
                 </button>
-                <button className="ob-skip-btn" onClick={next}>OBS nicht verfügbar — überspringen</button>
+                <button className="ob-skip-btn" onClick={next}>{t('ob.connect.skip')}</button>
               </div>
             </>)}
           </>)}
@@ -799,34 +824,31 @@ function Onboarding({ onDone, host, setHost, port, setPort, password, setPasswor
           {/* ── 4. Marker ── */}
           {step === 3 && (<>
             <div className="ob-icon" style={{ fontSize: 44 }}>◉</div>
-            <div className="ob-title">MARKER SETZEN</div>
-            <p className="ob-desc" style={{ marginBottom: 20 }}>
-              Während eine OBS-Aufnahme läuft setzt du Marker per Hotkey —
-              global, auch wenn OBS im Vordergrund ist.
-            </p>
+            <div className="ob-title">{t('ob.marker.title')}</div>
+            <p className="ob-desc" style={{ marginBottom: 20 }}>{t('ob.marker.desc')}</p>
             <div className="ob-hotkeys">
               <div className="ob-hotkey-card">
                 <div className="ob-hotkey-dot" style={{ background: '#2dff8f' }} />
                 <div className="ob-hotkey-kbd">F9</div>
-                <div className="ob-hotkey-name">HIGHLIGHT</div>
+                <div className="ob-hotkey-name">{t('ob.marker.f9')}</div>
               </div>
               <div className="ob-hotkey-card">
                 <div className="ob-hotkey-dot" style={{ background: '#ff5933' }} />
                 <div className="ob-hotkey-kbd">F10</div>
-                <div className="ob-hotkey-name">CUT</div>
+                <div className="ob-hotkey-name">{t('ob.marker.f10')}</div>
               </div>
               <div className="ob-hotkey-card">
                 <div className="ob-hotkey-dot" style={{ background: '#4d9eff' }} />
                 <div className="ob-hotkey-kbd">ENTER</div>
-                <div className="ob-hotkey-name">MIT LABEL</div>
+                <div className="ob-hotkey-name">{t('ob.marker.enter')}</div>
               </div>
             </div>
             <p style={{ fontSize: 11, color: 'var(--muted)', marginBottom: 24, lineHeight: 1.6 }}>
-              Alle Hotkeys sind im Tab <strong style={{ color: 'var(--text-dim)', fontFamily: 'Barlow Condensed' }}>HOTKEYS</strong> frei belegbar.
+              {t('ob.marker.hint')}
             </p>
             <div className="ob-actions">
               <button className="primary-btn" style={{ padding: '11px 36px', fontSize: 14 }} onClick={next}>
-                VERSTANDEN →
+                {t('ob.marker.next')}
               </button>
             </div>
           </>)}
@@ -834,37 +856,35 @@ function Onboarding({ onDone, host, setHost, port, setPort, password, setPasswor
           {/* ── 5. Export ── */}
           {step === 4 && (<>
             <div className="ob-icon" style={{ fontSize: 38 }}>⬇</div>
-            <div className="ob-title">MARKER EXPORTIEREN</div>
-            <p className="ob-desc" style={{ marginBottom: 16 }}>
-              Nach der Aufnahme exportierst du deine Marker im passenden Format für deinen Workflow.
-            </p>
+            <div className="ob-title">{t('ob.export.title')}</div>
+            <p className="ob-desc" style={{ marginBottom: 16 }}>{t('ob.export.desc')}</p>
             <div className="ob-exports">
               <div className="ob-export-item featured">
                 <div className="ob-export-badge">EDL</div>
                 <div>
-                  <div className="ob-export-info-name">DaVinci Resolve · Adobe Premiere</div>
-                  <div className="ob-export-info-desc">Frame-genaue CMX 3600 EDL — empfohlen für Videoschnitt</div>
+                  <div className="ob-export-info-name">{t('ob.export.edlName')}</div>
+                  <div className="ob-export-info-desc">{t('ob.export.edlDesc')}</div>
                 </div>
-                <div className="ob-export-tag">EMPFOHLEN</div>
+                <div className="ob-export-tag">{t('ob.export.recommended')}</div>
               </div>
               <div className="ob-export-item">
                 <div className="ob-export-badge">TXT</div>
                 <div>
-                  <div className="ob-export-info-name">Timestamps</div>
-                  <div className="ob-export-info-desc">Einfache Textliste für Notizen und Übersichten</div>
+                  <div className="ob-export-info-name">{t('ob.export.txtName')}</div>
+                  <div className="ob-export-info-desc">{t('ob.export.txtDesc')}</div>
                 </div>
               </div>
               <div className="ob-export-item">
                 <div className="ob-export-badge">CHAPTERS</div>
                 <div>
-                  <div className="ob-export-info-name">YouTube · MKV-Kapitel</div>
-                  <div className="ob-export-info-desc">HH:MM:SS-Format direkt in Videobeschreibungen einfügen</div>
+                  <div className="ob-export-info-name">{t('ob.export.chapName')}</div>
+                  <div className="ob-export-info-desc">{t('ob.export.chapDesc')}</div>
                 </div>
               </div>
             </div>
             <div className="ob-actions">
               <button className="primary-btn" style={{ padding: '11px 36px', fontSize: 14 }} onClick={onDone}>
-                APP STARTEN →
+                {t('ob.export.start')}
               </button>
             </div>
           </>)}
@@ -879,6 +899,11 @@ function Onboarding({ onDone, host, setHost, port, setPort, password, setPasswor
 
 export default function App() {
   const obs = useRef(new OBSWebSocket());
+  const t   = useT();
+
+  // ── Language
+  const [lang, setLang] = useState(() => localStorage.getItem('obs-lang') || 'de');
+  function handleLangChange(l) { setLang(l); localStorage.setItem('obs-lang', l); }
 
   // ── OBS connection
   const [host,        setHost]        = useState(() => localStorage.getItem('obs-host')     || 'localhost');
@@ -1110,6 +1135,7 @@ export default function App() {
   const lastFlag = flags.find(f => f.id === (stamps[0]?.category || activeCategory));
 
   return (
+    <LangContext.Provider value={lang}>
     <div className="admin-root">
 
       {!onboardingDone && (
@@ -1120,22 +1146,21 @@ export default function App() {
           password={password} setPassword={setPassword}
           connect={connect} connecting={connecting}
           connError={connError} connected={connected}
+          lang={lang} setLang={handleLangChange}
         />
       )}
 
       {showCloseModal && (
         <div className="modal-overlay">
           <div className="modal">
-            <div className="modal-title">Im Hintergrund weiterlaufen?</div>
-            <div className="modal-body">
-              Hotkeys bleiben aktiv. Über das Tray-Icon kannst du die App jederzeit wieder öffnen oder beenden.
-            </div>
+            <div className="modal-title">{t('modal.closeTitle')}</div>
+            <div className="modal-body">{t('modal.closeBody')}</div>
             <div className="modal-actions">
               <button className="primary-btn" onClick={() => { setShowCloseModal(false); window.electron.sendCloseResponse('background'); }}>
-                Im Hintergrund weiterlaufen
+                {t('modal.background')}
               </button>
               <button className="ghost-btn" onClick={() => { setShowCloseModal(false); window.electron.sendCloseResponse('quit'); }}>
-                Beenden
+                {t('modal.quit')}
               </button>
             </div>
           </div>
@@ -1147,35 +1172,35 @@ export default function App() {
         <div className="logo">
           <span className="logo-mark">◎</span>
           <div>
-            <div className="logo-title">OBS MARKER</div>
-            <div className="logo-sub">Timestamp Tool</div>
+            <div className="logo-title">{t('sidebar.title')}</div>
+            <div className="logo-sub">{t('sidebar.subtitle')}</div>
           </div>
         </div>
 
         <div className={`conn-badge ${connected ? 'ok' : 'err'}`}>
           <span className="conn-dot" />
-          {connected ? 'OBS VERBUNDEN' : 'NICHT VERBUNDEN'}
+          {connected ? t('sidebar.connected') : t('sidebar.disconnected')}
         </div>
 
         <nav className="nav">
-          {NAV_TABS.map(t => (
-            <button key={t.id} className={`nav-btn${activeTab === t.id ? ' active' : ''}`} onClick={() => setActiveTab(t.id)}>
-              <span className="nav-icon">{t.icon}</span>
-              <span className="nav-label">{t.label}</span>
-              {t.id === 'obs' && <span className={`obs-dot ${connected ? 'on' : 'off'}`} />}
-              {t.id === 'flags' && flags.length > 0 && <span className="badge-count">{flags.length}</span>}
-              {t.id === 'marker' && stamps.length > 0 && <span className="badge-count">{stamps.length}</span>}
+          {NAV_TABS.map(tab => (
+            <button key={tab.id} className={`nav-btn${activeTab === tab.id ? ' active' : ''}`} onClick={() => setActiveTab(tab.id)}>
+              <span className="nav-icon">{tab.icon}</span>
+              <span className="nav-label">{t('nav.' + tab.id)}</span>
+              {tab.id === 'obs' && <span className={`obs-dot ${connected ? 'on' : 'off'}`} />}
+              {tab.id === 'flags' && flags.length > 0 && <span className="badge-count">{flags.length}</span>}
+              {tab.id === 'marker' && stamps.length > 0 && <span className="badge-count">{stamps.length}</span>}
             </button>
           ))}
         </nav>
 
         <div className="sidebar-timer">
-          <div className="st-profile">LETZTER MARKER</div>
+          <div className="st-profile">{t('sidebar.lastMarker')}</div>
           <div className={`st-time ${recording && !paused ? 'running' : paused ? 'paused-rec' : 'stopped'}`}>
             {timecode.slice(0, 8)}
           </div>
           <div className={`st-status${recording && !paused ? ' running' : paused ? ' paused-rec' : ''}`}>
-            {recording && !paused ? '▶ REC LÄUFT' : paused ? '⏸ PAUSIERT' : '■ GESTOPPT'}
+            {recording && !paused ? t('sidebar.recRunning') : paused ? t('sidebar.recPaused') : t('sidebar.recStopped')}
           </div>
         </div>
       </aside>
@@ -1183,15 +1208,15 @@ export default function App() {
       {/* ── Main ── */}
       <main className="main-content">
         <div className="content-header">
-          <div className="content-title">{NAV_TABS.find(t => t.id === activeTab)?.label}</div>
+          <div className="content-title">{t('nav.' + activeTab)}</div>
           {activeTab === 'marker' && recording && !paused && (
             <div className="conn-badge ok" style={{ margin: 0, padding: '4px 10px', animation: 'pulse-err 1.5s infinite' }}>
-              <span className="conn-dot" style={{ background: 'var(--red)' }} />REC
+              <span className="conn-dot" style={{ background: 'var(--red)' }} />{t('header.rec')}
             </div>
           )}
           {activeTab === 'marker' && paused && (
             <div className="conn-badge" style={{ margin: 0, padding: '4px 10px', background: '#1a1400', borderColor: '#4a3800', color: 'var(--yellow)' }}>
-              <span className="conn-dot" style={{ background: 'var(--yellow)' }} />PAUSIERT
+              <span className="conn-dot" style={{ background: 'var(--yellow)' }} />{t('header.paused')}
             </div>
           )}
         </div>
@@ -1227,13 +1252,14 @@ export default function App() {
             <HotkeysTab flags={flags} hotkeys={hotkeys} onHotkeysChange={handleHotkeysChange} />
           )}
           {activeTab === 'settings' && (
-            <SettingsTab settings={settings} onSave={saveSettings} flags={flags} setFlags={setFlags} stamps={stamps} obsDetectedFps={obsDetectedFps} />
+            <SettingsTab settings={settings} onSave={saveSettings} flags={flags} setFlags={setFlags}
+              stamps={stamps} obsDetectedFps={obsDetectedFps} lang={lang} setLang={handleLangChange} />
           )}
         </div>
 
         {activeTab === 'marker' && (
           <div className="hotkey-bar">
-            <span className="hi-label">HOTKEYS</span>
+            <span className="hi-label">{t('hotkeyBar.label')}</span>
             <span className="hi-keys">
               {flags.filter(f => hotkeys[f.id]).map(f => (
                 <span key={f.id} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -1243,16 +1269,17 @@ export default function App() {
                 </span>
               ))}
               {!flags.some(f => hotkeys[f.id]) && (
-                <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>Keine Hotkeys belegt</span>
+                <span style={{ color: 'var(--muted)', fontStyle: 'italic' }}>{t('hotkeyBar.noKeys')}</span>
               )}
             </span>
             <span className="hi-divider" />
             <span className="hi-keys">
-              <span><kbd>Enter</kbd> Mit Label</span>
+              <span><kbd>Enter</kbd> {t('hotkeyBar.withLabel')}</span>
             </span>
           </div>
         )}
       </main>
     </div>
+    </LangContext.Provider>
   );
 }

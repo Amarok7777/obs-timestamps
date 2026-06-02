@@ -1,6 +1,6 @@
 {
   "name": "obs-timestamps",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "OBS Timestamp Marker – Highlights während der Aufnahme markieren",
   "type": "module",
   "main": "electron/main.js",
