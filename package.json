@@ -1,0 +1,63 @@
+{
+  "name": "obs-timestamps",
+  "version": "1.0.0",
+  "description": "OBS Timestamp Marker – Highlights während der Aufnahme markieren",
+  "type": "module",
+  "main": "electron/main.js",
+  "scripts": {
+    "dev":         "concurrently --kill-others-on-fail --names UI,APP -c magenta,yellow \"npm --prefix frontend run dev\" \"wait-on http://localhost:5173 && electron .\"",
+    "build":       "npm --prefix frontend run build",
+    "package":     "npm run build && electron-builder --win --publish never",
+    "package:all": "npm run build && electron-builder --win --mac --linux --publish never",
+    "setup":       "npm install && npm --prefix frontend install"
+  },
+  "devDependencies": {
+    "concurrently":     "^8.2.2",
+    "electron":         "^29.1.0",
+    "electron-builder": "^24.13.3",
+    "wait-on":          "^7.2.0"
+  },
+  "build": {
+    "appId":       "com.obs.timestamps",
+    "productName": "OBS Timestamps",
+    "asar":        true,
+    "compression": "maximum",
+    "directories": { "output": "dist-app" },
+    "files": [
+      "electron/main.js",
+      "electron/preload.cjs",
+      "electron/icon.ico",
+      "electron/icon.png",
+      "frontend/dist/**/*",
+      "package.json",
+      "!**/*.map",
+      "!**/node_modules/.cache/**",
+      "!**/node_modules/.bin/**",
+      "!**/node_modules/*/{test,tests,__tests__,spec,specs,example,examples,docs,doc}/**",
+      "!**/node_modules/*/{README.md,README,Readme.md,readme.md}",
+      "!**/node_modules/*/*.md"
+    ],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "icon": "electron/icon.ico"
+    },
+    "nsis": {
+      "oneClick":                          false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut":             true,
+      "createStartMenuShortcut":           true,
+      "installerHeaderIcon":               "electron/icon.ico",
+      "deleteAppDataOnUninstall":          false
+    },
+    "mac": {
+      "target":   [{ "target": "dmg", "arch": ["x64", "arm64"] }],
+      "category": "public.app-category.utilities",
+      "icon":     "electron/icon.png"
+    },
+    "linux": {
+      "target":   [{ "target": "AppImage", "arch": ["x64"] }],
+      "category": "Utility",
+      "icon":     "electron/icon.png"
+    }
+  }
+}
