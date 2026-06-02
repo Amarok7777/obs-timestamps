@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback, useContext } from 'react';
 import OBSWebSocket from 'obs-websocket-js';
-import { LangContext, useT } from './i18n';
+import { LangContext, useT, translate } from './i18n';
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -23,13 +23,58 @@ const ACCENT_PRESETS = [
   { label: 'white',   value: '#e8e8ff' },
 ];
 
-const DEFAULT_FLAGS = [
-  { id: 'highlight', name: 'Highlight', color: '#2dff8f' },
-  { id: 'cut',       name: 'Cut',       color: '#ff5933' },
-  { id: 'scene',     name: 'Szene',     color: '#4d9eff' },
-  { id: 'note',      name: 'Notiz',     color: '#c857ff' },
-  { id: 'error',     name: 'Fehler',    color: '#ffcc00' },
-];
+const DEFAULT_FLAGS_BY_LANG = {
+  de: [
+    { id: 'highlight', name: 'Highlight', color: '#2dff8f' },
+    { id: 'cut',       name: 'Cut',       color: '#ff5933' },
+    { id: 'scene',     name: 'Szene',     color: '#4d9eff' },
+    { id: 'note',      name: 'Notiz',     color: '#c857ff' },
+    { id: 'error',     name: 'Fehler',    color: '#ffcc00' },
+  ],
+  en: [
+    { id: 'highlight', name: 'Highlight', color: '#2dff8f' },
+    { id: 'cut',       name: 'Cut',       color: '#ff5933' },
+    { id: 'scene',     name: 'Scene',     color: '#4d9eff' },
+    { id: 'note',      name: 'Note',      color: '#c857ff' },
+    { id: 'error',     name: 'Error',     color: '#ffcc00' },
+  ],
+  ja: [
+    { id: 'highlight', name: 'ハイライト', color: '#2dff8f' },
+    { id: 'cut',       name: 'カット',     color: '#ff5933' },
+    { id: 'scene',     name: 'シーン',     color: '#4d9eff' },
+    { id: 'note',      name: 'メモ',       color: '#c857ff' },
+    { id: 'error',     name: 'エラー',     color: '#ffcc00' },
+  ],
+  es: [
+    { id: 'highlight', name: 'Highlight', color: '#2dff8f' },
+    { id: 'cut',       name: 'Corte',     color: '#ff5933' },
+    { id: 'scene',     name: 'Escena',    color: '#4d9eff' },
+    { id: 'note',      name: 'Nota',      color: '#c857ff' },
+    { id: 'error',     name: 'Error',     color: '#ffcc00' },
+  ],
+  pt: [
+    { id: 'highlight', name: 'Highlight', color: '#2dff8f' },
+    { id: 'cut',       name: 'Corte',     color: '#ff5933' },
+    { id: 'scene',     name: 'Cena',      color: '#4d9eff' },
+    { id: 'note',      name: 'Nota',      color: '#c857ff' },
+    { id: 'error',     name: 'Erro',      color: '#ffcc00' },
+  ],
+  fr: [
+    { id: 'highlight', name: 'Highlight', color: '#2dff8f' },
+    { id: 'cut',       name: 'Coupe',     color: '#ff5933' },
+    { id: 'scene',     name: 'Scène',     color: '#4d9eff' },
+    { id: 'note',      name: 'Note',      color: '#c857ff' },
+    { id: 'error',     name: 'Erreur',    color: '#ffcc00' },
+  ],
+};
+
+const DEFAULT_FLAG_IDS = new Set(['highlight', 'cut', 'scene', 'note', 'error']);
+
+function getDefaultFlags(lang) {
+  return DEFAULT_FLAGS_BY_LANG[lang] ?? DEFAULT_FLAGS_BY_LANG.de;
+}
+
+const DEFAULT_FLAGS = getDefaultFlags('de');
 
 const PRESET_COLORS = [
   '#2dff8f', '#ff5933', '#4d9eff', '#c857ff',
@@ -639,7 +684,7 @@ function SettingsTab({ settings, onSave, flags, setFlags, stamps, obsDetectedFps
       <div className="settings-group">
         <div className="settings-group-title">{t('settings.groupData')}</div>
         <SettingRow name={t('settings.resetFlags')} desc={t('settings.resetFlagsDesc')}>
-          <button className="ghost-btn small" onClick={() => { if (confirm(t('settings.confirmResetFlags'))) setFlags(DEFAULT_FLAGS); }}>
+          <button className="ghost-btn small" onClick={() => { if (confirm(t('settings.confirmResetFlags'))) setFlags(getDefaultFlags(lang)); }}>
             {t('settings.resetFlagsBtn')}
           </button>
         </SettingRow>
@@ -899,11 +944,23 @@ function Onboarding({ onDone, host, setHost, port, setPort, password, setPasswor
 
 export default function App() {
   const obs = useRef(new OBSWebSocket());
-  const t   = useT();
 
-  // ── Language
+  // ── Language — t reads lang state directly to avoid LangContext chicken-and-egg
   const [lang, setLang] = useState(() => localStorage.getItem('obs-lang') || 'de');
-  function handleLangChange(l) { setLang(l); localStorage.setItem('obs-lang', l); }
+  const t = (key, vars) => translate(lang, key, vars);
+
+  function handleLangChange(l) {
+    setLang(l);
+    localStorage.setItem('obs-lang', l);
+    // Update default flag names to match the new language
+    setFlags(prev => {
+      const isAllDefault = prev.length === DEFAULT_FLAG_IDS.size &&
+        prev.every(f => DEFAULT_FLAG_IDS.has(f.id));
+      if (!isAllDefault) return prev;
+      const newDefaults = getDefaultFlags(l);
+      return prev.map(f => ({ ...f, name: (newDefaults.find(d => d.id === f.id)?.name ?? f.name) }));
+    });
+  }
 
   // ── OBS connection
   const [host,        setHost]        = useState(() => localStorage.getItem('obs-host')     || 'localhost');
@@ -960,8 +1017,9 @@ export default function App() {
 
   // ── Flags
   const [flags, setFlags] = useState(() => {
-    try { const s = localStorage.getItem('obs-flags'); return s ? JSON.parse(s) : DEFAULT_FLAGS; }
-    catch { return DEFAULT_FLAGS; }
+    const initLang = localStorage.getItem('obs-lang') || 'de';
+    try { const s = localStorage.getItem('obs-flags'); return s ? JSON.parse(s) : getDefaultFlags(initLang); }
+    catch { return getDefaultFlags(initLang); }
   });
 
   // ── Hotkeys (shared between HotkeysTab and FlagsTab)

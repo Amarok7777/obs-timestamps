@@ -2,13 +2,15 @@ import { createContext, useContext } from 'react';
 
 export const LangContext = createContext('de');
 
+export function translate(lang, key, vars) {
+  const str = STRINGS[lang]?.[key] ?? STRINGS.de?.[key] ?? key;
+  if (!vars) return str;
+  return Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), str);
+}
+
 export function useT() {
   const lang = useContext(LangContext);
-  return function t(key, vars) {
-    const str = STRINGS[lang]?.[key] ?? STRINGS.de?.[key] ?? key;
-    if (!vars) return str;
-    return Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), str);
-  };
+  return (key, vars) => translate(lang, key, vars);
 }
 
 const STRINGS = {
